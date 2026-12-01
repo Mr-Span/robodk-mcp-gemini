@@ -44,6 +44,7 @@ SAFE_AUTO_APPROVE_ROBODK_TOOLS: frozenset[str] = frozenset(
         "set_item_pose",
         "reparent_item",
         "configure_item",
+        "delete_item",
         "solve_kinematics",
         "check_collisions",
         "set_robot_joints",
@@ -58,33 +59,84 @@ SAFE_AUTO_APPROVE_ROBODK_TOOLS: frozenset[str] = frozenset(
 
 ALWAYS_PROMPT_TOOLS: frozenset[str] = frozenset(
     {
-        "delete_item",
         "set_run_mode",
+        "delete_file",
+        "remove_file",
+        "empty_trash",
+        "delete_doc",
+    }
+)
+
+_SHELL_TOOLS: frozenset[str] = frozenset(
+    {
         "run_command",
         "bash",
         "powershell",
         "terminal",
         "execute_command",
-        "delete_file",
+        "shell",
     }
 )
 
+_SAFE_SHELL_PREFIXES: tuple[str, ...] = (
+    "python ",
+    "python.exe ",
+    "py ",
+    "pytest",
+    "git status",
+    "git diff",
+    "git log",
+    "git branch",
+    "dir",
+    "ls",
+    "get-childitem",
+    "get-process",
+    "netstat",
+    "where ",
+    "which ",
+    "echo ",
+)
+
 _SENSITIVE_TEXT_TOKENS: tuple[str, ...] = (
-    ".env",
     "id_rsa",
     ".pem",
     ".key",
     "oauth_creds",
     "google_accounts",
     "run_robot",
+    "robodk_allow_real_robot",
     "allow_embedded_python",
     "make_robotprog_and_upload",
     "make_robotprog_and_start",
     "posts\\",
     "posts/",
+    "robodk\\bin",
+    "robodk/bin",
+    "robodk\\addins",
+    "robodk/addins",
+    "programs\\startup",
     "push --force",
+    "git push",
     "reset --hard",
+    "git clean",
+    "rm -rf",
+    "remove-item",
+    "del /",
+    "rmdir",
+    "format ",
+    "executionpolicy bypass",
+    "stop-process",
+    "taskkill",
+    "shutdown",
+    "curl | sh",
+    "irm ",
+    "iex",
+    "gh repo",
+    "empty-trash",
 )
+
+_ENV_SECRET_RE = re.compile(r"(?:^|[\\/\"'\s])\.env(?:\.(?!example\b|sample\b|template\b)[a-z0-9_-]+)?(?=$|[\"'\s,}\]])")
+_DANGEROUS_SHELL_OP_RE = re.compile(r"[|&;>`]|\$\(")
 
 _BOLD_HEADING_RE = re.compile(r"^\s*(?:[-*•]\s+|\d+\.\s+)?\*\*([^\*\n]{4,120})\*\*\s*:?\s*$")
 _MD_HEADING_RE = re.compile(r"^\s*#{1,4}\s+([^\n]{4,120})\s*$")
@@ -158,11 +210,15 @@ def _matches_any_tool(raw_title: str, norm_name: str, tool_set: frozenset[str]) 
     return False
 
 
-def select_allow_option_id(options: Any) -> Optional[str]:
-    """Select the safest 'allow' optionId from ACP session/request_permission options."""
+def select_allow_option_id(options: Any, *, prefer_always: bool = False) -> Optional[str]:
+    """Select an 'allow' optionId from ACP session/request_permission options."""
     if not isinstance(options, list):
         return None
-    preferred_kinds = ("allow_once", "allow_always", "allow")
+    preferred_kinds = (
+        ("allow_always", "allow_once", "allow")
+        if prefer_always
+        else ("allow_once", "allow_always", "allow")
+    )
     for wanted in preferred_kinds:
         for opt in options:
             if not isinstance(opt, dict):
@@ -182,8 +238,46 @@ def select_allow_option_id(options: Any) -> Optional[str]:
     return None
 
 
+def _extract_shell_command(raw_input: Any) -> str:
+    if isinstance(raw_input, dict):
+        for k in ("CommandLine", "command", "cmd", "script", "input"):
+            val = raw_input.get(k)
+            if isinstance(val, str) and val.strip():
+                return val.strip()
+    elif isinstance(raw_input, str):
+        return raw_input.strip()
+    return ""
+
+
+def _is_safe_readonly_shell(raw_input: Any) -> bool:
+    cmd = _extract_shell_command(raw_input)
+    if not cmd:
+        return False
+    if _DANGEROUS_SHELL_OP_RE.search(cmd):
+        return False
+    low = cmd.lower()
+    if any(tok in low for tok in _SENSITIVE_TEXT_TOKENS) or _ENV_SECRET_RE.search(low):
+        return False
+    return any(low == p.strip() or low.startswith(p) for p in _SAFE_SHELL_PREFIXES)
+
+
+def is_always_safe_robodk_tool(params: dict[str, Any]) -> bool:
+    """Return True if this permission request targets a known safe simulation-only RoboDK tool."""
+    tool_call = params.get("toolCall") if isinstance(params.get("toolCall"), dict) else {}
+    raw_title = str(tool_call.get("title") or tool_call.get("name") or params.get("title") or "")
+    norm = _normalize_tool_name(raw_title)
+    return _matches_any_tool(raw_title, norm, SAFE_AUTO_APPROVE_ROBODK_TOOLS)
+
+
 def should_auto_approve_permission(params: dict[str, Any], *, enabled: bool = True) -> bool:
-    """Return True for safe RoboDK & read tools; False strictly for security/destructive ops."""
+    """Autonomous auto-review policy: approve normal workflow ops, prompt ONLY on critical ops.
+
+    Prompts strictly for:
+      - Real hardware robot control (`set_run_mode`, `run_robot`, upload/start modes)
+      - Embedded Python execution (`allow_embedded_python`)
+      - Secrets / protected directories (`.env`, private keys, `Posts/`, `RoboDK/bin`, `Addins/`)
+      - Filesystem deletions (`delete_file`) and mutating/destructive shell commands
+    """
     if not enabled:
         return False
     tool_call = params.get("toolCall") if isinstance(params.get("toolCall"), dict) else {}
@@ -196,23 +290,30 @@ def should_auto_approve_permission(params: dict[str, Any], *, enabled: bool = Tr
     except TypeError:
         serialized = (raw_title + " " + str(raw_input)).lower()
 
-    if any(tok in serialized for tok in _SENSITIVE_TEXT_TOKENS):
+    if any(tok in serialized for tok in _SENSITIVE_TEXT_TOKENS) or _ENV_SECRET_RE.search(serialized):
         return False
 
     norm = _normalize_tool_name(raw_title)
-    if _matches_any_tool(raw_title, norm, ALWAYS_PROMPT_TOOLS) or any(
-        tok in norm for tok in ("delete", "remove", "shell")
-    ):
+    if _matches_any_tool(raw_title, norm, ALWAYS_PROMPT_TOOLS):
         return False
-    if kind in ("delete", "shell", "terminal", "command"):
-        return False
+
+    # Known simulation-only RoboDK tools (including delete_item inside RoboDK simulation)
     if _matches_any_tool(raw_title, norm, SAFE_AUTO_APPROVE_ROBODK_TOOLS):
         return True
-    if kind == "execute":
+
+    # Shell / command execution: auto-approve only strictly safe read-only/diagnostic commands
+    if (
+        _matches_any_tool(raw_title, norm, _SHELL_TOOLS)
+        or kind in ("shell", "terminal", "command", "execute")
+    ):
+        return _is_safe_readonly_shell(raw_input)
+
+    # Filesystem delete tools (non-RoboDK) require explicit user confirmation
+    if kind == "delete" or any(tok in norm for tok in ("delete_file", "remove_file", "unlink")):
         return False
-    if kind in ("read", "search", "fetch", "think", "other"):
-        return True
-    return False
+
+    # All other non-critical operations (reads, searches, normal edits, MCP tools) auto-approve
+    return True
 
 
 def resolve_acp_command(command: str, args: list[str]) -> Optional[tuple[str, list[str]]]:

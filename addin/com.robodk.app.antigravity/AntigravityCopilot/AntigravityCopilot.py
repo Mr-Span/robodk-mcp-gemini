@@ -891,7 +891,11 @@ class AntigravityCopilotWindow(QtWidgets.QMainWindow):
         if acp_mod.should_auto_approve_permission(
             params, enabled=bool(self.settings.auto_approve_safe_tools)
         ):
-            opt_id = acp_mod.select_allow_option_id(params.get("options")) or "allow_once"
+            prefer_always = acp_mod.is_always_safe_robodk_tool(params)
+            opt_id = (
+                acp_mod.select_allow_option_id(params.get("options"), prefer_always=prefer_always)
+                or ("allow_always" if prefer_always else "allow_once")
+            )
             self.acp_client.respond_permission(req_id, opt_id)
             return
 

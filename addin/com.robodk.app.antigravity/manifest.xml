@@ -5,14 +5,14 @@
     <cp:contentStatus>Final</cp:contentStatus>
     <dcterms:created xsi:type="dcterms:W3CDTF">2026-12-01T00:00:00.000Z</dcterms:created>
     <dc:creator>Claudiu Span</dc:creator>
-    <dc:description>Native PySide6 AI Copilot Add-in for RoboDK powered by Antigravity ACP and robodk-mcp.</dc:description>
+    <dc:description>Native PySide6 AI Copilot Add-in for RoboDK powered by ACP and robodk-mcp (33 tools, Pick &amp; Place Simulation Events, autonomous auto-review, license-free JSON undo).</dc:description>
     <dc:identifier>com.robodk.app.antigravity</dc:identifier>
     <dc:language>en</dc:language>
     <cp:lastModifiedBy>Claudiu Span</cp:lastModifiedBy>
     <dcterms:modified xsi:type="dcterms:W3CDTF">2026-12-01T00:00:00.000Z</dcterms:modified>
-    <cp:revision>1</cp:revision>
+    <cp:revision>2</cp:revision>
     <dc:title>Antigravity Copilot</dc:title>
-    <cp:version>1.0.0</cp:version>
+    <cp:version>1.1.0</cp:version>
   </cp:coreProperties>
   <extraProperties>
     <icon>/icon.svg</icon>

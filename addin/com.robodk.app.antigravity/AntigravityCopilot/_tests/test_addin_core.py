@@ -954,7 +954,7 @@ class ManifestAndUiTests(unittest.TestCase):
             win._on_permission_requested(
                 "perm-42",
                 {
-                    "toolCall": {"title": "delete_item", "kind": "delete"},
+                    "toolCall": {"title": "set_run_mode", "kind": "edit", "rawInput": {"mode": "run_robot"}},
                     "options": [{"optionId": "allow_once", "name": "Allow Once"}],
                 },
             )
@@ -973,17 +973,24 @@ class ManifestAndUiTests(unittest.TestCase):
             app.setQuitOnLastWindowClosed(old_quit_flag)
 
     def test_auto_approve_policy_allows_safe_robodk_and_gates_security_ops(self) -> None:
-        # All non-destructive RoboDK tools & read-only tools auto-approve (fast auto mode)
+        # Autonomous auto-review: all RoboDK simulation tools (incl. delete_item, events, gripper),
+        # normal file edits, reads, and safe read-only shell diagnostics auto-approve without popups.
         for title, kind, raw_input in [
             ("add_frame", "edit", {"name": "Table"}),
+            ("delete_item", "delete", {"item_name": "TempTarget"}),
             ("mcp_robodk_robodk-mcp_move_robot", "edit", {"robot_name": "UR10"}),
             ("Call robodk_robodk-mcp/render_snapshot", "read", {}),
             ("robodk_robodk-mcp: search_online_library", "other", {"brand": "UR"}),
             ("Call tool load_online_library_model", "edit", {"model": "UR10e.robot"}),
+            ("add_program_event", "edit", {"event_type": "attach"}),
+            ("gripper_action", "edit", {"action": "detach"}),
             ("save_station", "edit", {"file_path": "C:/Dev/cell.rdk"}),
             ("generate_program", "edit", {"program_name": "Prog1"}),
             ("run_program", "other", {"program_name": "Prog1"}),
             ("read_file", "read", {"Path": "C:/Dev/notes.md"}),
+            ("read_file", "read", {"Path": "C:/Dev/.env.example"}),
+            ("edit_file", "edit", {"Path": "C:/Dev/demo.py"}),
+            ("run_command", "execute", {"CommandLine": "git status"}),
         ]:
             params = {"toolCall": {"title": title, "kind": kind, "rawInput": raw_input}}
             self.assertTrue(
@@ -995,12 +1002,14 @@ class ManifestAndUiTests(unittest.TestCase):
                 f"Expected prompt when disabled for {title}",
             )
 
-        # Strictly destructive / security / hardware / shell ops MUST ALWAYS prompt
+        # Strictly critical hardware / security / destructive filesystem & shell ops MUST ALWAYS prompt
         for title, kind, raw_input in [
-            ("delete_item", "delete", {"item_name": "UR10"}),
             ("set_run_mode", "edit", {"mode": "run_robot"}),
             ("run_program", "other", {"program_name": "Prog1", "allow_embedded_python": True}),
-            ("run_command", "execute", {"CommandLine": "dir"}),
+            ("delete_file", "delete", {"Path": "C:/Dev/important.py"}),
+            ("run_command", "execute", {"CommandLine": "rm -rf C:/Dev/tmp"}),
+            ("run_command", "execute", {"CommandLine": "git push origin main"}),
+            ("run_command", "execute", {"CommandLine": "python script.py | iex"}),
             ("read_file", "read", {"Path": "C:/Dev/.env"}),
             ("add_file", "edit", {"file_path": "C:/RoboDK/Posts/KUKA.py"}),
         ]:
@@ -1010,7 +1019,7 @@ class ManifestAndUiTests(unittest.TestCase):
                 f"Expected security popup for {title} ({raw_input})",
             )
 
-        # Window auto-approves safe tool without opening a dialog
+        # Window auto-approves safe RoboDK tool with allow_always, argument-dependent ops with allow_once
         app = _ensure_qt_app()
         s = copilot_settings.Settings()
         self.assertTrue(s.auto_approve_safe_tools)
@@ -1030,12 +1039,23 @@ class ManifestAndUiTests(unittest.TestCase):
                     "toolCall": {"title": "mcp_robodk_robodk-mcp_add_target", "kind": "edit", "rawInput": {"name": "T1"}},
                     "options": [
                         {"optionId": "allow_once", "name": "Allow Once", "kind": "allow_once"},
+                        {"optionId": "allow_always", "name": "Allow Always", "kind": "allow_always"},
                         {"optionId": "reject_once", "name": "Reject", "kind": "reject_once"},
                     ],
                 },
             )
+            win._on_permission_requested(
+                "perm-edit",
+                {
+                    "toolCall": {"title": "edit_file", "kind": "edit", "rawInput": {"Path": "C:/Dev/demo.py"}},
+                    "options": [
+                        {"optionId": "allow_once", "name": "Allow Once", "kind": "allow_once"},
+                        {"optionId": "allow_always", "name": "Allow Always", "kind": "allow_always"},
+                    ],
+                },
+            )
             self.assertEqual(win._active_perm_dialogs, [])
-            self.assertEqual(replies, [("perm-safe", "allow_once")])
+            self.assertEqual(replies, [("perm-safe", "allow_always"), ("perm-edit", "allow_once")])
         finally:
             win.close()
 

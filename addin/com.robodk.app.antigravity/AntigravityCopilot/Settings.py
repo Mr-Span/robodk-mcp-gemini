@@ -30,7 +30,7 @@ class Settings(roboapps.AppSettings):
 
         self._FIELDS_UI["SECTION_WINDOW"] = "$Window & Safety$"
         self._FIELDS_UI["auto_approve_safe_tools"] = (
-            "Auto-approve safe RoboDK & read tools (popup only for security/destructive ops)"
+            "Autonomous auto-review (popup only for critical hardware/security/destructive ops)"
         )
         self.auto_approve_safe_tools = True
 
