@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "robodk-mcp": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--directory",
+        "/absolute/path/to/robodk-mcp-gemini/mcp_server",
+        "python",
+        "server.py"
+      ],
+      "env": {
+        "ROBODK_ALLOW_REAL_ROBOT": "false"
+      }
+    }
+  }
+}

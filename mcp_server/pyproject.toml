@@ -1,0 +1,9 @@
+[project]
+name = "robodk-mcp"
+version = "1.0.0"
+description = "Local FastMCP server for RoboDK simulation, station inspection, kinematics, collisions, and offline programming."
+requires-python = ">=3.10"
+dependencies = [
+    "fastmcp>=2.0.0",
+    "robodk>=5.6.0",
+]

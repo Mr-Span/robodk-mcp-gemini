@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<packageManifest xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://schemas.robodk.com/package/2022/manifest" version="1.0">
+  <cp:coreProperties>
+    <cp:category>Application</cp:category>
+    <cp:contentStatus>Final</cp:contentStatus>
+    <dcterms:created xsi:type="dcterms:W3CDTF">2026-12-01T00:00:00.000Z</dcterms:created>
+    <dc:creator>Claudiu Span</dc:creator>
+    <dc:description>Native PySide6 AI Copilot Add-in for RoboDK powered by Antigravity ACP and robodk-mcp.</dc:description>
+    <dc:identifier>com.robodk.app.antigravity</dc:identifier>
+    <dc:language>en</dc:language>
+    <cp:lastModifiedBy>Claudiu Span</cp:lastModifiedBy>
+    <dcterms:modified xsi:type="dcterms:W3CDTF">2026-12-01T00:00:00.000Z</dcterms:modified>
+    <cp:revision>1</cp:revision>
+    <dc:title>Antigravity Copilot</dc:title>
+    <cp:version>1.0.0</cp:version>
+  </cp:coreProperties>
+  <extraProperties>
+    <icon>/icon.svg</icon>
+    <website>https://mr-span.github.io/personal-website/blog/building-robodk-mcp-copilot/</website>
+    <documentation>https://github.com/Mr-Span/robodk-mcp-gemini#readme</documentation>
+    <repository>https://github.com/Mr-Span/robodk-mcp-gemini</repository>
+    <company>Claudiu Span</company>
+    <email></email>
+  </extraProperties>
+  <dependencies/>
+  <assets>
+    <asset cpu="any" system="any" target="$(SourcePath)">/AntigravityCopilot/AntigravityCopilot.py</asset>
+    <asset cpu="any" system="any" target="$(SourcePath)">/AntigravityCopilot/AntigravityCopilot.svg</asset>
+    <asset cpu="any" system="any" target="$(SourcePath)">/AntigravityCopilot/AntigravityCopilotChecked.svg</asset>
+    <asset cpu="any" system="any" target="$(SourcePath)">/AntigravityCopilot/AppConfig.ini</asset>
+    <asset cpu="any" system="any" target="$(SourcePath)">/AntigravityCopilot/README.md</asset>
+    <asset cpu="any" system="any" target="$(SourcePath)">/AntigravityCopilot/Settings.py</asset>
+    <asset cpu="any" system="any" target="$(SourcePath)">/AntigravityCopilot/Settings.svg</asset>
+    <asset cpu="any" system="any" target="$(SourcePath)">/AntigravityCopilot/_acp_client.py</asset>
+    <asset cpu="any" system="any" target="$(SourcePath)">/AntigravityCopilot/_context_formatter.py</asset>
+    <asset cpu="any" system="any" target="$(SourcePath)">/AntigravityCopilot/_selection_poller.py</asset>
+    <asset cpu="any" system="any" target="$(SourcePath)">/AntigravityCopilot/_tests/test_addin_core.py</asset>
+    <asset cpu="any" system="any" target="$(SourcePath)">/AntigravityCopilot/_undo_manager.py</asset>
+    <asset cpu="any" system="any" target="$(SourcePath)">/AntigravityCopilot/_win32_utils.py</asset>
+  </assets>
+</packageManifest>
